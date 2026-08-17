@@ -35,7 +35,7 @@
       label: 'Media',
       boardMelds: [3, 4],
       handMin: 6,
-      handMax: 8,
+      handMax: 9,
       jokers: 1,
       bridge: true,
       swap: true,
@@ -44,8 +44,10 @@
       groupProb: 0.4,
       decoyMelds: [1, 2],
       split: true,
-      trapProb: 0.6,
-      minManipulations: 1,
+      trapProb: 1,
+      minManipulations: 2,
+      minTechniques: 2,
+      minTrueManip: 1,
       requireManipulation: true
     },
     hard: {
@@ -61,8 +63,10 @@
       groupProb: 0.35,
       decoyMelds: [2, 3],
       split: true,
-      trapProb: 0.85,
-      minManipulations: 2,
+      trapProb: 1,
+      minManipulations: 3,
+      minTechniques: 2,
+      minTrueManip: 1,
       requireManipulation: true
     }
   };
@@ -103,14 +107,14 @@
     return tiles.concat(hand);
   }
 
-  function randomRun(maxLen, used, jokersLeft, allowJoker) {
+  function randomRun(maxLen, used, jokersLeft, allowJoker, preferEnd) {
     for (var attempt = 0; attempt < 14; attempt++) {
       var color = T.COLORS[randInt(0, 3)];
       var len = randInt(3, Math.min(maxLen, 13));
       var start = randInt(1, 13 - len + 1);
       var jokerAt = -1;
       if (allowJoker && jokersLeft > 0 && Math.random() < 0.35) {
-        jokerAt = randInt(0, len - 1);
+        jokerAt = preferEnd ? len - 1 : randInt(0, len - 1);
       }
       var tiles = [];
       var ok = true;
@@ -246,6 +250,14 @@
       for (var a = 0; a < L.length; a++) used.set(cRun + ':' + (v0 + a), (used.get(cRun + ':' + (v0 + a)) || 0) + 1);
       for (var b = 0; b < R.length; b++) used.set(cRun + ':' + (vK + 1 + b), (used.get(cRun + ':' + (vK + 1 + b)) || 0) + 1);
       for (var c = 0; c < gColors.length; c++) used.set(gColors[c] + ':' + vK, (used.get(gColors[c] + ':' + vK) || 0) + 1);
+      // Lock the trap: reserve the trap value across every color so no other
+      // meld can host the group companions. Otherwise the companions would be
+      // placeable elsewhere and the splitLift would be an optional shortcut
+      // (trivial placement-only win).
+      for (var lc = 0; lc < T.COLORS.length; lc++) {
+        var lkey = T.COLORS[lc] + ':' + vK;
+        used.set(lkey, Math.max(used.get(lkey) || 0, 2));
+      }
       return { L: L, R: R, G: G, color: cRun, value: vK };
     }
     return null;
@@ -261,10 +273,25 @@
     return m;
   }
 
-  function randomDecoyMeld(cap) {
+  function randomDecoyMeld(cap, hand, blockValues) {
+    var pool = [];
+    if (hand) {
+      for (var hp = 0; hp < hand.length; hp++) {
+        if (!hand[hp].joker) pool.push({ c: hand[hp].color, v: hand[hp].value });
+      }
+    }
+    function pickPool() {
+      return pool[randInt(0, pool.length - 1)];
+    }
+    function isBlocked(v) {
+      if (!blockValues) return false;
+      for (var bi = 0; bi < blockValues.length; bi++) if (blockValues[bi] === v) return true;
+      return false;
+    }
     for (var a = 0; a < 40; a++) {
       if (Math.random() < 0.45) {
-        var value = randInt(1, 13);
+        var value = pool.length && Math.random() < 0.7 ? pickPool().v : randInt(1, 13);
+        if (isBlocked(value)) continue;
         var colors = shuffle(T.COLORS);
         var n = randInt(3, 4);
         var keys = [];
@@ -282,13 +309,14 @@
         }
         return tiles;
       } else {
-        var color = T.COLORS[randInt(0, 3)];
+        var color = pool.length && Math.random() < 0.7 ? pickPool().c : T.COLORS[randInt(0, 3)];
         var len = randInt(3, 6);
         var start = randInt(1, 13 - len + 1);
         var rKeys = [];
         var ok2 = true;
         for (var r = 0; r < len; r++) {
           var k2 = color + ':' + (start + r);
+          if (isBlocked(start + r)) { ok2 = false; break; }
           if ((cap.get(k2) || 0) >= 2) { ok2 = false; break; }
           rKeys.push(k2);
         }
@@ -327,7 +355,7 @@
       wholeCount = 1;
     }
 
-    var needsAdjacent = cfg.bridge && !trap && Math.random() < 0.75;
+    var needsAdjacent = !!cfg.bridge;
     var adjacentDone = false;
     var targetMelds = nBoard + nWhole;
     var safety = 0;
@@ -344,7 +372,7 @@
       }
       if (!res) {
         var curMax = isWhole ? Math.min(4, cfg.runMaxLen) : cfg.runMaxLen;
-        res = randomRun(curMax, used, maxJokers - jokersUsed, maxJokers - jokersUsed > 0 && !isWhole);
+        res = randomRun(curMax, used, maxJokers - jokersUsed, maxJokers - jokersUsed > 0 && !isWhole, cfg.swap);
       }
       if (!res) return null;
       jokersUsed += res.usedJokers;
@@ -361,7 +389,7 @@
     }
     if (boardCount + wholeCount < targetMelds) return null;
 
-    if (cfg.swap && jokersUsed < 2) {
+    if (cfg.swap) {
       // Ensure a donor meld with a removable joker exists for the swap technique.
       var donor = null;
       for (var d = 0; d < melds.length; d++) {
@@ -371,10 +399,10 @@
         });
         if (hasJokerAtEnd) { donor = mm; break; }
       }
-      if (!donor) {
+      if (!donor && jokersUsed < maxJokers) {
         // Try to create a donor run with a joker at the end.
         for (var attempt = 0; attempt < 20; attempt++) {
-          var dr = randomRun(Math.min(cfg.runMaxLen, 13), used, 1, true);
+          var dr = randomRun(Math.min(cfg.runMaxLen, 13), used, 1, true, true);
           if (dr && dr.endJoker) {
             donor = { id: nextMeldId(), tiles: dr.tiles, whole: false, donor: true };
             jokersUsed += dr.usedJokers;
@@ -382,10 +410,9 @@
             break;
           }
         }
-        if (!donor) return null;
-      } else {
-        donor.donor = true;
       }
+      if (!donor) return null;
+      donor.donor = true;
     }
 
     return {
@@ -631,31 +658,65 @@
     }
 
     var nDecoy = cfg.decoyMelds ? randInt(cfg.decoyMelds[0], cfg.decoyMelds[1]) : 0;
+    var blockValues = target.trap ? [target.trap.value] : null;
     for (var dc = 0; dc < nDecoy; dc++) {
-      var dm = randomDecoyMeld(usedCountMap(board, hand));
+      var dm = randomDecoyMeld(usedCountMap(board, hand), hand, blockValues);
       if (!dm) break;
       board.push({ id: nextMeldId(), tiles: dm, decoy: true });
     }
 
-    var manipApplied = reverseOps.filter(function (o) { return o.type !== 'removeMeldToHand'; }).length;
-    while (hand.length < cfg.handMax) {
+    function fwdManipCount() {
+      var sol = invertReverseOps(reverseOps);
+      var n = 0;
+      for (var q = 0; q < sol.length; q++) {
+        var st = sol[q].type;
+        if (st === 'lift' || st === 'swap' || st === 'splitLift') n++;
+      }
+      return n;
+    }
+
+    // Deterministic manipulation planner: force the expensive techniques
+    // (bridge -> forward lift, jokerSwap -> forward swap) so the intended
+    // solution reliably contains enough diverse manipulations.
+    if (cfg.bridge) {
+      var brOps = listReverseOps(board, hand, cfg);
+      for (var b1 = 0; b1 < brOps.length; b1++) {
+        if (brOps[b1].type !== 'bridge') continue;
+        if (applyReverseOp(board, hand, brOps[b1])) { reverseOps.push(brOps[b1]); break; }
+      }
+    }
+
+    if (cfg.swap) {
+      var swOps = listReverseOps(board, hand, cfg);
+      for (var s1 = 0; s1 < swOps.length; s1++) {
+        if (swOps[s1].type !== 'jokerSwap') continue;
+        if (applyReverseOp(board, hand, swOps[s1])) { reverseOps.push(swOps[s1]); break; }
+      }
+    }
+
+    var needManip = cfg.minManipulations - fwdManipCount();
+    var fillSafety = 0;
+    while (hand.length < cfg.handMax && fillSafety++ < 300) {
       var ops = listReverseOps(board, hand, cfg);
       if (ops.length === 0) break;
       var affordable = ops.filter(function (o) {
-        return hand.length + (o.type === 'jokerSwap' ? 1 : 1) <= cfg.handMax;
+        return hand.length + 1 <= cfg.handMax;
       });
       if (affordable.length === 0) break;
       var op = null;
-      var needManip = cfg.minManipulations - manipApplied;
       if (needManip > 0) {
-        var manips = affordable.filter(function (o) { return o.type !== 'removeToHand'; });
-        if (manips.length > 0 && Math.random() < 0.65) op = manips[randInt(0, manips.length - 1)];
+        var manips = affordable.filter(function (o) { return o.type !== 'removeToHand' && o.type !== 'removeMeldToHand'; });
+        if (manips.length > 0) op = manips[randInt(0, manips.length - 1)];
       }
-      if (!op) op = affordable[randInt(0, affordable.length - 1)];
+      if (!op) {
+        var plains = affordable.filter(function (o) { return o.type === 'removeToHand'; });
+        if (plains.length > 0) op = plains[randInt(0, plains.length - 1)];
+      }
+      if (!op) break;
       if (!applyReverseOp(board, hand, op)) continue;
       reverseOps.push(op);
-      if (op.type !== 'removeToHand') manipApplied++;
-      if (hand.length >= cfg.handMin && manipApplied >= cfg.minManipulations && Math.random() < 0.65) break;
+      if (op.type !== 'removeToHand' && op.type !== 'removeMeldToHand') needManip--;
+      if (hand.length >= cfg.handMin && fwdManipCount() >= cfg.minManipulations && Math.random() < 0.65) break;
     }
 
     var solution = invertReverseOps(reverseOps);
@@ -803,27 +864,50 @@
   // True-difficulty oracle. Determines whether the whole hand can be emptied
   // using only create/add moves (no lift/swap/splitLift): i.e. whether a
   // trivial, manipulation-free win exists. Exact (memoized set-cover DFS).
+  // Key observation: any run of length >= 6 decomposes into shorter runs, and
+  // any valid meld-extension decomposes into single-tile extensions, so we
+  // only need create-groups of size 3..5 plus single-tile adds to melds.
   function placeOnlySolvable(board, hand) {
     var n = hand.length;
     if (n === 0) return true;
     var full = (1 << n) - 1;
     var initial = board.map(function (m) { return m.tiles; });
     var memo = new Map();
+    var byBit = [];
+    for (var bi = 0; bi < n; bi++) byBit.push([]);
 
-    var coverMasks = [];
-    for (var mask = 1; mask <= full; mask++) {
-      var sz = popcount(mask);
-      if (sz > 13) continue;
-      var tiles = [];
-      for (var i = 0; i < n; i++) if (mask & (1 << i)) tiles.push(hand[i]);
-      var ok = R.isValidMeld(tiles);
-      if (!ok) {
-        for (var m = 0; m < initial.length && !ok; m++) {
-          ok = R.isValidMeld(initial[m].concat(tiles));
+    function addOption(mask) {
+      var lb = 0;
+      while (!(mask & (1 << lb))) lb++;
+      byBit[lb].push(mask);
+    }
+
+    for (var i = 0; i < n; i++) {
+      var single = 1 << i;
+      for (var m = 0; m < initial.length; m++) {
+        if (R.isValidMeld(initial[m].concat([hand[i]]))) {
+          addOption(single);
+          break;
         }
       }
-      if (ok) coverMasks.push(mask);
     }
+
+    function combos(k, start, depth, idx) {
+      if (depth === k) {
+        var mask = 0;
+        for (var c = 0; c < k; c++) mask |= (1 << idx[c]);
+        var tiles = [];
+        for (var t = 0; t < k; t++) tiles.push(hand[idx[t]]);
+        if (R.isValidMeld(tiles)) addOption(mask);
+        return;
+      }
+      for (var v = start; v < n; v++) {
+        idx.push(v);
+        combos(k, v + 1, depth + 1, idx);
+        idx.pop();
+      }
+    }
+    for (var k = 3; k <= 5; k++) combos(k, 0, 0, []);
 
     function dfs(remaining) {
       if (remaining === 0) return true;
@@ -832,9 +916,10 @@
       var i = 0;
       while (!(remaining & (1 << i))) i++;
       var res = false;
-      for (var g = 0; g < coverMasks.length; g++) {
-        var m2 = coverMasks[g];
-        if ((m2 & remaining) === m2 && (m2 & (1 << i))) {
+      var opts = byBit[i];
+      for (var o = 0; o < opts.length; o++) {
+        var m2 = opts[o];
+        if ((m2 & remaining) === m2) {
           if (dfs(remaining & ~m2)) { res = true; break; }
         }
       }
@@ -994,7 +1079,10 @@
     invertReverseOps: invertReverseOps,
     buildTarget: buildTarget,
     listReverseOps: listReverseOps,
-    applyReverseOp: applyReverseOp
+    applyReverseOp: applyReverseOp,
+    placeOnlySolvable: placeOnlySolvable,
+    minManipAtLeast: minManipAtLeast,
+    distinctTechniques: distinctTechniques
   };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
