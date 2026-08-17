@@ -38,6 +38,7 @@
   --tile-r: 10px;
 
   --board-scale: 1;
+  --board-scale-min: 0.6;
 
   --font-display: "Fraunces", Georgia, serif;
   --font-body: "Karla", "Helvetica Neue", sans-serif;
@@ -878,13 +879,14 @@ button {
 
 @media (max-width: 760px) {
   :root {
-    --tile-w: 46px;
-    --tile-h: 70px;
+    --tile-w: 48px;
+    --tile-h: 74px;
+    --board-scale-min: 1;
   }
 
   .hand .tile {
-    --tile-w: 42px;
-    --tile-h: 64px;
+    --tile-w: 40px;
+    --tile-h: 62px;
   }
 
   .topbar { flex-wrap: wrap; gap: 10px; padding: 12px 14px; }
@@ -893,21 +895,21 @@ button {
   .difficulty { order: 3; width: 100%; justify-content: center; }
   .difficulty button { flex: 1; }
 
-  .melds { padding: 30px 14px 18px; }
-  .dock { padding: 12px 12px 14px; }
+  .melds { padding: 30px 14px 18px; overflow-x: auto; }
+  .dock { padding: 10px 12px 12px; gap: 8px; }
   .hand { gap: 8px; }
-  .hand-wrap { padding: 12px 8px 12px; }
-  .controls { gap: 8px; }
-  .ctrl { padding: 8px 12px; font-size: 11px; }
+  .hand-wrap { padding: 10px 8px 10px; }
+  .controls { gap: 6px; }
+  .ctrl { padding: 7px 11px; font-size: 11px; }
 
-  .tile-num, .joker-mark { font-size: calc(26px * var(--board-scale)); }
-  .tile-corner { font-size: calc(10px * var(--board-scale)); }
+  .tile-corner { display: none; }
+  .tile-num, .joker-mark { font-size: calc(30px * var(--board-scale)); }
 }
 
 @media (max-width: 420px) {
   :root {
-    --tile-w: 40px;
-    --tile-h: 62px;
+    --tile-w: 44px;
+    --tile-h: 68px;
   }
-  .hand .tile { --tile-w: 38px; --tile-h: 58px; }
+  .hand .tile { --tile-w: 36px; --tile-h: 56px; }
 }

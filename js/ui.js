@@ -195,14 +195,17 @@
     var style = getComputedStyle(el);
     var availW = el.clientWidth - (parseFloat(style.paddingLeft) + parseFloat(style.paddingRight));
     var availH = el.clientHeight - (parseFloat(style.paddingTop) + parseFloat(style.paddingBottom));
+    var minScale = parseFloat(getComputedStyle(el).getPropertyValue('--board-scale-min')) || 0;
     var best = 1;
     for (var i = 0; i < 8; i++) {
       var s = Math.min(1,
         availW / Math.max(wrap.scrollWidth, 1),
         availH / Math.max(wrap.scrollHeight, 1));
       if (s < best) best = s;
+      if (best <= minScale) best = minScale;
       el.style.setProperty('--board-scale', String(best));
       if (wrap.scrollWidth <= availW + 0.5 && wrap.scrollHeight <= availH + 0.5) break;
+      if (best <= minScale) break;
     }
   }
 
