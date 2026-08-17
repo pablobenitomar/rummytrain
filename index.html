@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Rummikub · Practica tu mesa</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;0,9..144,700;0,9..144,900;1,9..144,600&family=Karla:ital,wght@0,400;0,500;0,700;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+<div id="app">
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark">◆</span>
+      <div class="brand-text">
+        <h1>Rummikub</h1>
+        <p class="brand-sub">entrenamiento de mesa</p>
+      </div>
+    </div>
+
+    <nav class="difficulty" id="difficulty" aria-label="Dificultad">
+      <button type="button" data-diff="easy">Fácil</button>
+      <button type="button" data-diff="medium" class="active">Media</button>
+      <button type="button" data-diff="hard">Difícil</button>
+    </nav>
+
+    <div class="stats">
+      <span class="stat-moves">Movimientos <b id="moves">0</b></span>
+      <span class="stat-min">mín. <span id="minMoves">0</span></span>
+    </div>
+  </header>
+
+  <main class="table-wrap">
+    <div class="table">
+      <div class="table-label">MESA</div>
+      <div id="melds" class="melds"></div>
+      <div class="empty-hint" id="emptyHint">
+        <span class="empty-hint-icon">✦</span>
+        <p>Selecciona una ficha de tu mano y toca «Nuevo meld» (o haz clic aquí) para empezar un nuevo trío o escalera.</p>
+      </div>
+      <div class="table-vignette" aria-hidden="true"></div>
+    </div>
+  </main>
+
+  <section class="dock">
+    <div class="dock-actions">
+      <button type="button" id="btnMoveLeft" class="ctrl ctrl-arrow" hidden aria-label="Mover ficha a la izquierda">◀</button>
+      <button type="button" id="btnNewMeld" class="ctrl ctrl-accent" hidden>＋ Nuevo meld</button>
+      <button type="button" id="btnMoveRight" class="ctrl ctrl-arrow" hidden aria-label="Mover ficha a la derecha">▶</button>
+    </div>
+    <div class="hand-wrap">
+      <div id="hand" class="hand"></div>
+    </div>
+    <div class="controls">
+      <button type="button" id="btnUndo" class="ctrl">Deshacer</button>
+      <button type="button" id="btnHint" class="ctrl ctrl-accent">Pista</button>
+      <button type="button" id="btnPlay" class="ctrl ctrl-accent">Ver solución</button>
+      <button type="button" id="btnNew" class="ctrl">Nueva partida</button>
+      <button type="button" id="btnRules" class="ctrl ctrl-ghost">Reglas</button>
+    </div>
+  </section>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <div id="busy" class="busy" hidden><div class="spinner"></div></div>
+
+  <div id="winOverlay" class="overlay hidden">
+    <div class="win-card">
+      <div class="win-ring">✦</div>
+      <h2 class="win-title">¡Mesa limpia!</h2>
+      <p class="win-stats">Lo resolviste en <b id="winMoves">0</b> movimientos<span id="winMinLine"> · mínimo <span id="winMin">0</span></span></p>
+      <div class="win-actions">
+        <button type="button" id="btnWinNew" class="ctrl ctrl-primary">Jugar de nuevo</button>
+        <button type="button" id="btnWinClose" class="ctrl ctrl-ghost">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="rulesModal" class="overlay hidden">
+    <div class="rules-card">
+      <button type="button" id="btnRulesClose" class="close" aria-label="Cerrar">×</button>
+      <h2 class="rules-title">Cómo jugar</h2>
+      <ul class="rules-list">
+        <li><b>Escalera:</b> 3 o más fichas del mismo color en orden consecutivo. El 13 no continúa con el 1.</li>
+        <li><b>Trío / Grupo:</b> 3 o 4 fichas del mismo número, una de cada color.</li>
+        <li><b>Comodín:</b> reemplaza cualquier ficha. Puede rescatarse cambiándolo por la ficha que representa.</li>
+        <li><b>Objetivo:</b> vacía tu mano. Al terminar, todas las combinaciones de la mesa deben quedar válidas.</li>
+        <li><b>Movimientos:</b> coloca una ficha, levanta una del tablero o cambia un comodín; cada acción cuenta.</li>
+      </ul>
+      <p class="rules-tip">Aquí no se aplica el requisito de la salida inicial de 30 puntos: puedes manipular la mesa desde el primer turno.</p>
+      <p class="rules-tip"><b>Pista</b> marca el siguiente paso óptimo; <b>Ver solución</b> juega la partida por ti.</p>
+    </div>
+  </div>
+
+  <div id="confirmOverlay" class="overlay hidden" role="dialog" aria-modal="true" aria-label="Confirmar">
+    <div class="confirm-card">
+      <h2 class="confirm-title">Levantar meld</h2>
+      <p id="confirmText" class="confirm-text"></p>
+      <div class="confirm-actions">
+        <button type="button" id="btnConfirmCancel" class="ctrl ctrl-ghost">Cancelar</button>
+        <button type="button" id="btnConfirmOk" class="ctrl ctrl-accent">Levantar</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+<script src="js/tiles.js"></script>
+<script src="js/rules.js"></script>
+<script src="js/generator.js"></script>
+<script src="js/solver.js"></script>
+<script src="js/sound.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
